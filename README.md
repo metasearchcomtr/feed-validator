@@ -178,6 +178,7 @@ Registry identity: `tr.com.metasearch/metasearch-mcp`
 - [Hotel Feed Validator](https://metasearch.com.tr/en/tools/hotel-feed-validator)
 - [Hotel feed requirements comparison](https://metasearch.com.tr/en/compare/hotel-feed-requirements)
 - [Validate hotel feeds with MCP](https://metasearch.com.tr/en/resources/validate-hotel-feeds-with-mcp)
+- [Travel AI Search (GEO/AEO) Readiness CLI (`@metasearch/ai-readiness`)](https://github.com/metasearchcomtr/ai-readiness)
 
 ## Contributing
 
