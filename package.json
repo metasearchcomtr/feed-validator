@@ -1,30 +1,35 @@
 {
   "name": "@metasearch/feed-validator",
-  "version": "0.1.5",
-  "description": "Hotel feed validation CLI and Node.js SDK for Google Hotel Center, Wego, trivago, Meta, Criteo and canonical hotel master data.",
+  "version": "0.2.0",
+  "description": "Hotel feed validation CLI and Node.js SDK for Google Hotel Center, Wego, trivago, Meta (2027), Criteo and canonical hotel master data.",
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22.14.0"
+    "node": ">=20.11.0"
   },
   "bin": {
-    "metasearch": "dist/cli.js"
+    "feed-validator": "dist/cli.js",
+    "metasearch-feed-validator": "dist/cli.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./node": {
       "types": "./dist/node.d.ts",
-      "import": "./dist/node.js"
+      "import": "./dist/node.js",
+      "default": "./dist/node.js"
     }
   },
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "repository": {
@@ -43,6 +48,11 @@
     "google-hotel-center",
     "wego",
     "trivago",
+    "meta",
+    "criteo",
+    "sarif",
+    "ndjson",
+    "jsonl",
     "cli"
   ],
   "scripts": {
@@ -50,6 +60,7 @@
     "build": "npm run clean && tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "npm run build && tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
+    "test:coverage": "npm run build && tsc -p tsconfig.test.json && node --test --experimental-test-coverage .test-dist/test/*.test.js",
     "prepack": "npm test"
   },
   "devDependencies": {

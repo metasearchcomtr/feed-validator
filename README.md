@@ -6,7 +6,7 @@
 
 Open-source hotel feed validation CLI and Node.js SDK for travel and metasearch integrations.
 
-Validate hotel data against published requirements for **Google Hotel Center**, **Wego Hotels**, and **trivago**, run readiness checks for **Meta** and **Criteo**, or apply platform-independent hotel master-data quality checks.
+Validate hotel data against published requirements for **Google Hotel Center**, **Wego Hotels**, **trivago FastConnect**, and **Meta Hotel Catalog (2027)**, run readiness checks for **Criteo**, or apply platform-independent hotel master-data quality checks.
 
 > This project is independent and is not an official validator or certification tool for Google, Wego, trivago, Meta, or Criteo.
 
@@ -24,7 +24,7 @@ Or install it in a project:
 npm install @metasearch/feed-validator
 ```
 
-Requires Node.js 22+.
+Requires Node.js 20.11+ (tested on Node 20 and 22).
 
 ## Quick start
 
@@ -63,21 +63,47 @@ npx @metasearch/feed-validator compare hotels.csv \
   --targets google-hotel-center,wego,trivago
 ```
 
-### Machine-readable output
+### Machine-readable & SARIF output (GitHub Code Scanning)
 
 ```bash
 npx @metasearch/feed-validator validate hotels.csv \
   --target google-hotel-center \
   --output json
+
+npx @metasearch/feed-validator validate hotels.csv \
+  --target meta \
+  --output sarif > feed-validation.sarif
+```
+
+### Diff two static feeds
+
+```bash
+npx @metasearch/feed-validator diff yesterday.csv today.csv \
+  --target google-hotel-center \
+  --fail-on error
+```
+
+When `--target` is provided, `diff` also evaluates `--fail-on` against the `after` snapshot so it can act as a CI gate.
+
+### Allow private / localhost URLs (local dev only)
+
+Remote URL fetching blocks private, loopback, link-local and reserved IPs by default (SSRF protection). Pass `--allow-private` only for trusted local development servers:
+
+```bash
+npx @metasearch/feed-validator validate http://127.0.0.1:8080/hotels.csv --target wego --allow-private
 ```
 
 ### Use it as a CI gate
 
+Pin an exact version in CI pipelines for reproducible builds:
+
 ```bash
-npx @metasearch/feed-validator validate hotels.csv \
+npx --yes @metasearch/feed-validator@0.2.0 validate hotels.csv \
   --target google-hotel-center \
   --fail-on error
 ```
+
+In `--output json`, `issues[].rows` contains **0-based** record indices (excluding the CSV/TSV header row). SARIF output maps records to **1-based** physical file line numbers.
 
 A complete GitHub Actions example is available in [`examples/README.md`](examples/README.md).
 
@@ -96,7 +122,7 @@ Exit codes:
 | `google-hotel-center` | Published-contract validation | Checks documented hotel list/feed requirements implemented by this project |
 | `wego` | Published-contract validation | Checks documented Wego hotel feed requirements implemented by this project |
 | `trivago` | Published-contract validation | Checks documented trivago hotel-data requirements implemented by this project |
-| `meta` | Readiness / mapping pre-check | Not Meta certification |
+| `meta` | Published-contract validation (2027) | Checks documented Meta Hotel Catalog fields (`hotel_id`, address, neighborhood, geo, image, price) and Feb 2027 migration notes |
 | `criteo` | Readiness / mapping pre-check | Not Criteo certification |
 | `hotel-master-data` | Generic quality check | Platform-independent hotel master-data checks |
 
@@ -109,7 +135,7 @@ The parser supports:
 - CSV
 - TSV
 - JSON
-- NDJSON
+- NDJSON / JSONL (`--format ndjson` or `--format jsonl`)
 - XML
 
 Format detection is automatic by default and can be overridden with `--format`.
@@ -119,15 +145,42 @@ Format detection is automatic by default and can be overridden with `--format`.
 ```text
 --target <target>
 --targets <a,b,c>
---format auto|csv|tsv|json|xml|ndjson
---output pretty|json
+--format auto|csv|tsv|json|xml|ndjson|jsonl
+--output pretty|json|sarif
 --fail-on error|warning|none
---timeout <ms>
---max-bytes <bytes>
---max-redirects <count>
+--timeout <ms>         (default: 15000; covers headers and streaming body reads)
+--max-bytes <bytes>    (default: 2000000 = 2 MB, max: 20000000 = 20 MB)
+--max-redirects <count> (default: 3; pass 0 to disable redirects)
+--allow-private
+-v, --version
+-h, --help
 ```
 
-See [docs/cli.md](docs/cli.md) for additional examples.
+### Reusable GitHub Action (with SARIF upload)
+
+Pin to an exact release tag (for example `@v0.2.0`) and grant `security-events: write`. Use `if: always()` on `upload-sarif` so findings still appear in GitHub Code Scanning when `fail-on: error` fails the job:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+
+steps:
+  - uses: actions/checkout@v5
+  - uses: metasearchcomtr/feed-validator@v0.2.0
+    id: feed
+    with:
+      feed: feeds/hotels.csv
+      target: google-hotel-center
+      output: sarif
+      sarif-file: feed-validation.sarif
+      fail-on: error
+      version: "0.2.0"
+  - uses: github/codeql-action/upload-sarif@v3
+    if: always() && hashFiles('feed-validation.sarif') != ''
+    with:
+      sarif_file: feed-validation.sarif
+```
 
 ## Node.js SDK
 
@@ -156,7 +209,9 @@ const result = validateFeed("wego", content);
 
 ## Security and URL inputs
 
-URL loading supports HTTP/HTTPS with timeout, redirect, and payload-size limits. If you embed URL loading in a multi-tenant or server-side product, apply network-level SSRF protections appropriate to your environment.
+Remote URL loading accepts only HTTP and HTTPS without embedded credentials, with a total timeout deadline (`--timeout`), redirect limits (`--max-redirects 0` disables redirects), and a **2 MB default** payload limit (configurable up to **20 MB** via `--max-bytes`). **Private, loopback, link-local, metadata, CGNAT, documentation (`2001:db8::/32`), SIIT, and reserved IP ranges (including DNS results) are blocked by default (`allowPrivateHosts: false`), and SDK `loadFeedInput()` disables local filesystem reads by default (`allowLocalFiles: false`).** Pass `--allow-private` only for trusted local development servers, and pass `{ allowLocalFiles: true }` in Node.js SDK code only for trusted local file paths. For multi-tenant servers, pair with network-level egress rules (DNS validation is check-then-use prior to `fetch()`).
+
+When installing globally, use `metasearch-feed-validator` or `feed-validator` (or invoke `npx @metasearch/feed-validator` without installing).
 
 Do not post private hotel feeds, credentials, or customer data in public GitHub issues. See [SECURITY.md](SECURITY.md).
 

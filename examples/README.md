@@ -13,14 +13,14 @@ These files are synthetic examples for documentation, local testing and CI examp
 npx @metasearch/feed-validator validate examples/hotels.csv --target google-hotel-center
 npx @metasearch/feed-validator validate examples/hotels.csv --target wego
 npx @metasearch/feed-validator validate examples/hotels.csv --target trivago
-npx @metasearch/feed-validator compare examples/hotels.csv --targets google-hotel-center,wego,trivago
+npx @metasearch/feed-validator validate examples/hotels.csv --target meta
+npx @metasearch/feed-validator compare examples/hotels.csv --targets google-hotel-center,wego,trivago,meta
 ```
 
-Use the JSON sample for generic normalization or readiness checks:
+Use the JSON sample for generic normalization or JSON-supported targets (Meta requires CSV, TSV, or XML):
 
 ```bash
 npx @metasearch/feed-validator validate examples/hotels.json --target hotel-master-data
-npx @metasearch/feed-validator validate examples/hotels.json --target meta
 npx @metasearch/feed-validator validate examples/hotels.json --target criteo
 ```
 

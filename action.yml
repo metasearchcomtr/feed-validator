@@ -1,0 +1,96 @@
+name: "Metasearch Hotel Feed Validator"
+description: "Validate static hotel feeds against Google Hotel Center, Wego, trivago, Meta (2027), Criteo or generic hotel master-data rules, with optional SARIF output for GitHub Code Scanning."
+author: "metasearch.com.tr"
+branding:
+  icon: "check-circle"
+  color: "blue"
+
+inputs:
+  feed:
+    description: "Path or public HTTP(S) URL of the hotel feed file to validate."
+    required: true
+  target:
+    description: "Validation target (google-hotel-center, wego, trivago, meta, criteo, hotel-master-data)."
+    required: false
+    default: "google-hotel-center"
+  format:
+    description: "Input format override (auto, csv, tsv, json, xml, ndjson, jsonl)."
+    required: false
+    default: "auto"
+  output:
+    description: "Output format (pretty, json, sarif)."
+    required: false
+    default: "pretty"
+  sarif-file:
+    description: "Optional file path to write SARIF output (used when output is sarif)."
+    required: false
+    default: "feed-validation.sarif"
+  fail-on:
+    description: "Exit non-zero threshold (error, warning, none)."
+    required: false
+    default: "error"
+  max-bytes:
+    description: "Maximum input size in bytes (up to 20000000)."
+    required: false
+    default: "2000000"
+  allow-private:
+    description: "Allow fetching private/localhost feed URLs ('true' or 'false')."
+    required: false
+    default: "false"
+  version:
+    description: "Pinned @metasearch/feed-validator npm version to execute (defaults to 0.2.0; set 'local' to run built dist/cli.js in repo CI)."
+    required: false
+    default: "0.2.0"
+
+outputs:
+  sarif-file:
+    description: "Path to the generated SARIF report when output=sarif and report generation succeeded."
+    value: ${{ steps.run.outputs.sarif_file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: "22"
+
+    - name: Run @metasearch/feed-validator
+      id: run
+      shell: bash
+      env:
+        INPUT_FEED: ${{ inputs.feed }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_MAX_BYTES: ${{ inputs.max-bytes }}
+        INPUT_ALLOW_PRIVATE: ${{ inputs.allow-private }}
+        INPUT_VERSION: ${{ inputs.version }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        ARGS=(validate "$INPUT_FEED" --target "$INPUT_TARGET" --format "$INPUT_FORMAT" --output "$INPUT_OUTPUT" --fail-on "$INPUT_FAIL_ON" --max-bytes "$INPUT_MAX_BYTES")
+        if [ "$INPUT_ALLOW_PRIVATE" = "true" ]; then
+          ARGS+=(--allow-private)
+        fi
+        if [ "$INPUT_VERSION" = "local" ]; then
+          CMD=(node "$ACTION_PATH/dist/cli.js")
+        else
+          CMD=(npx --yes "@metasearch/feed-validator@${INPUT_VERSION}")
+        fi
+        if [ "$INPUT_OUTPUT" = "sarif" ]; then
+          TMP_SARIF="$(mktemp)"
+          EXIT_CODE=0
+          "${CMD[@]}" "${ARGS[@]}" > "$TMP_SARIF" || EXIT_CODE=$?
+          if [ -s "$TMP_SARIF" ]; then
+            mv "$TMP_SARIF" "$INPUT_SARIF_FILE"
+            echo "sarif_file=$INPUT_SARIF_FILE" >> "$GITHUB_OUTPUT"
+          else
+            rm -f "$TMP_SARIF"
+          fi
+          exit "$EXIT_CODE"
+        else
+          "${CMD[@]}" "${ARGS[@]}"
+        fi

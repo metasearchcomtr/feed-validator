@@ -3,6 +3,7 @@
   "compilerOptions": {
     "declaration": false,
     "sourceMap": false,
+    "inlineSources": false,
     "outDir": ".test-dist",
     "rootDir": "."
   },
