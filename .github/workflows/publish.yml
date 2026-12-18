@@ -31,9 +31,21 @@ jobs:
           if [ -n "${GITHUB_TOKEN:-}" ]; then
             AUTH_HEADER=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
           fi
-          curl -fsSL "${AUTH_HEADER[@]}" "$METASEARCH_SITE_CORE_URL" -o /tmp/site-core.ts
+          CORE_CODE="$(curl -sSL -w '%{http_code}' "${AUTH_HEADER[@]}" "$METASEARCH_SITE_CORE_URL" -o /tmp/site-core.ts)"
+          if [ "$CORE_CODE" = "404" ] && [ -z "${GITHUB_TOKEN:-}" ]; then
+            echo "::warning::Skipping remote engine parity check: metasearchcomtr/metasearch is private and METASEARCH_SITE_READ_TOKEN is not configured."
+            exit 0
+          fi
+          if [ "$CORE_CODE" != "200" ]; then
+            echo "::error::Failed to fetch ${METASEARCH_SITE_CORE_URL} (HTTP ${CORE_CODE})."
+            exit 1
+          fi
           diff -u /tmp/site-core.ts src/core.ts
-          curl -fsSL "${AUTH_HEADER[@]}" "$METASEARCH_SITE_RAW_URL" -o /tmp/site-engine.ts
+          ENGINE_CODE="$(curl -sSL -w '%{http_code}' "${AUTH_HEADER[@]}" "$METASEARCH_SITE_RAW_URL" -o /tmp/site-engine.ts)"
+          if [ "$ENGINE_CODE" != "200" ]; then
+            echo "::error::Failed to fetch ${METASEARCH_SITE_RAW_URL} (HTTP ${ENGINE_CODE})."
+            exit 1
+          fi
           sed 's|"./static-feed-core.ts"|"./core.js"|g' /tmp/site-engine.ts > /tmp/expected-engine.ts
           diff -u /tmp/expected-engine.ts src/engine.ts
       - name: Tarball npx smoke test
